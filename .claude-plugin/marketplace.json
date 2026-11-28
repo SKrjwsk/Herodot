@@ -1,0 +1,11 @@
+{
+  "name": "herodot",
+  "owner": { "name": "herodot" },
+  "plugins": [
+    {
+      "name": "herodot",
+      "source": "./",
+      "description": "Skill for reading server logs pulled to a local copy by the herodot CLI."
+    }
+  ]
+}

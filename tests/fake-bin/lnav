@@ -1,0 +1,21 @@
+#!/usr/bin/env node
+'use strict';
+// Test double for lnav. Prints one JSON line {args, home, homeEntries, xdg} and then the content of the files it was given
+// (everything after the last ":write-view-to -" argument). With $HERODOT_FAKE_LNAV_SLEEP_MS it first writes
+// its HOME to $HERODOT_FAKE_LNAV_HOME_FILE and sleeps that long (a slow run to interrupt).
+const fs = require('fs');
+
+const args = process.argv.slice(2);
+const home = process.env.HOME;
+const xdg = [process.env.XDG_CONFIG_HOME, process.env.XDG_DATA_HOME];
+process.stdout.write(JSON.stringify({ args, home, homeEntries: fs.readdirSync(home), xdg }) + '\n');
+
+if (process.env.HERODOT_FAKE_LNAV_SLEEP_MS) {
+  fs.writeFileSync(process.env.HERODOT_FAKE_LNAV_HOME_FILE, home);
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Number(process.env.HERODOT_FAKE_LNAV_SLEEP_MS));
+}
+
+const files = args.slice(args.lastIndexOf(':write-view-to -') + 1);
+for (const file of files) {
+  process.stdout.write(fs.readFileSync(file, 'utf8'));
+}

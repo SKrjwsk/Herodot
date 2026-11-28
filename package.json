@@ -1,0 +1,102 @@
+{
+  "name": "herodot",
+  "displayName": "Herodot Logs",
+  "description": "Browse server logs per project, environment and day; pull today's logs with rsync and open the local copies in the editor.",
+  "publisher": "skrjwsk",
+  "version": "0.1.5",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "main": "./extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "In Restricted Mode the tree and the local log copies stay available, but Pull is disabled: sources.json of an untrusted workspace would make ssh connect to its hosts with your keys. herodot.nodePath is read from user settings only.",
+      "restrictedConfigurations": ["herodot.nodePath"]
+    }
+  },
+  "bin": {
+    "herodot": "bin/herodot"
+  },
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "herodot",
+          "title": "Herodot Logs",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "herodot": [
+        {
+          "id": "herodotStreams",
+          "name": "Log streams"
+        }
+      ]
+    },
+    "commands": [
+      { "command": "herodot.refresh", "title": "Refresh", "category": "Herodot Logs", "icon": "$(refresh)" },
+      { "command": "herodot.pull", "title": "Pull today", "category": "Herodot Logs", "icon": "$(cloud-download)" },
+      { "command": "herodot.deleteLocal", "title": "Delete local copy", "category": "Herodot Logs", "icon": "$(trash)" },
+      { "command": "herodot.openFile", "title": "Open log file", "category": "Herodot Logs" }
+    ],
+    "viewsWelcome": [
+      {
+        "view": "herodotStreams",
+        "when": "workbenchState == empty",
+        "contents": "Open a folder to browse the server logs of its projects.\n[Open Folder](command:vscode.openFolder)"
+      },
+      {
+        "view": "herodotStreams",
+        "when": "workbenchState != empty",
+        "contents": "No .herodot/sources.json found in this workspace.\nA project with server logs lists its log streams in .herodot/sources.json; the search goes herodot.maxDepth folder levels deep and skips hidden folders and herodot.excludeDirs.\n[Refresh](command:herodot.refresh)\n[Open Settings](command:workbench.action.openSettings?%5B%22herodot.%22%5D)"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        { "command": "herodot.pull", "when": "false" },
+        { "command": "herodot.deleteLocal", "when": "false" },
+        { "command": "herodot.openFile", "when": "false" }
+      ],
+      "view/title": [
+        { "command": "herodot.refresh", "when": "view == herodotStreams", "group": "navigation" }
+      ],
+      "view/item/context": [
+        { "command": "herodot.pull", "when": "view == herodotStreams && viewItem =~ /^herodot(Project|Env|Stream)$/ && isWorkspaceTrusted", "group": "inline" },
+        { "command": "herodot.deleteLocal", "when": "view == herodotStreams && viewItem =~ /^herodot(Day|HostFile)$/", "group": "inline" },
+        { "command": "herodot.pull", "when": "view == herodotStreams && viewItem =~ /^herodot(Project|Env|Stream)$/ && isWorkspaceTrusted", "group": "1_herodot" },
+        { "command": "herodot.deleteLocal", "when": "view == herodotStreams && viewItem =~ /^herodot(Day|HostFile)$/", "group": "1_herodot" }
+      ]
+    },
+    "configuration": {
+      "title": "Herodot Logs",
+      "properties": {
+        "herodot.maxDepth": {
+          "type": "number",
+          "default": 5,
+          "description": "How many directory levels below each workspace folder are searched for .herodot/sources.json"
+        },
+        "herodot.excludeDirs": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": ["vendor", "var", "dist", "build", "target", "coverage"],
+          "description": "Folder names skipped by the search for .herodot/sources.json, e.g. large dependency or data folders and mount points (hidden folders and node_modules are always skipped; folders on another device than the workspace folder are never entered)"
+        },
+        "herodot.nodePath": {
+          "type": "string",
+          "default": "node",
+          "scope": "machine",
+          "description": "Node.js used to run the bundled herodot CLI on Pull; set a full path when VS Code does not see node in PATH (e.g. started from the Dock)"
+        },
+        "herodot.pullTimeoutSeconds": {
+          "type": "number",
+          "default": 300,
+          "description": "A Pull running longer than this is stopped"
+        }
+      }
+    }
+  }
+}

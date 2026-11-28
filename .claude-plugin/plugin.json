@@ -1,0 +1,6 @@
+{
+  "name": "herodot",
+  "description": "Skill for reading server logs pulled to a local copy by the herodot CLI: pull the day, count suspicious lines, read per stream.",
+  "version": "0.1.5",
+  "license": "MIT"
+}

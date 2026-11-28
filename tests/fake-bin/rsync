@@ -1,0 +1,82 @@
+#!/usr/bin/env node
+'use strict';
+// Test double for rsync. Never contacts a host.
+// - appends its argv as one JSON line to $HERODOT_TEST_LOG
+// - exits 23 when the source host equals $HERODOT_FAKE_RSYNC_FAIL_HOST, after $HERODOT_FAKE_RSYNC_FAIL_NOISE stderr lines
+// - with --dry-run prints "--out-format=%l %n" lines: from $HERODOT_FAKE_RSYNC_FILES
+//   (JSON list of {name, size}) or, by default, one 100-byte file per literal --include
+// - without --dry-run creates the same files in the destination dir; with $HERODOT_FAKE_RSYNC_SLEEP_MS it first
+//   writes its pid to $HERODOT_FAKE_RSYNC_PID_FILE and sleeps that long (a slow transfer to interrupt);
+//   $HERODOT_FAKE_RSYNC_IGNORE_TERM makes it ignore SIGTERM meanwhile, $HERODOT_FAKE_RSYNC_GRANDCHILD_PID_FILE makes it
+//   start a "sleep 30" that holds its stdout/stderr and write that pid there
+// - $HERODOT_FAKE_RSYNC_DRY_LINES=N: the dry run lists N generated 1-byte files instead
+const fs = require('fs');
+const path = require('path');
+
+const args = process.argv.slice(2);
+if (process.env.HERODOT_TEST_LOG) {
+  fs.appendFileSync(process.env.HERODOT_TEST_LOG, JSON.stringify(args) + '\n');
+}
+
+const separator = args.indexOf('--');
+const source = args[separator + 1];
+const destination = args[separator + 2];
+const host = source.slice(0, source.indexOf(':'));
+
+if (host === process.env.HERODOT_FAKE_RSYNC_FAIL_HOST) {
+  for (let i = 1; i <= Number(process.env.HERODOT_FAKE_RSYNC_FAIL_NOISE || 0); i++) {
+    process.stderr.write('noise ' + i + '\n');
+  }
+  process.stderr.write('fake rsync: connection to ' + host + ' failed\n');
+  process.exit(23);
+}
+
+const generatedLines = Number(process.env.HERODOT_FAKE_RSYNC_DRY_LINES || 0);
+const files = generatedLines > 0
+  ? Array.from({ length: generatedLines }, (_, i) => ({ name: 'generated-file-number-' + i + '.log', size: 1 }))
+  : process.env.HERODOT_FAKE_RSYNC_FILES
+  ? JSON.parse(process.env.HERODOT_FAKE_RSYNC_FILES)
+  : args
+    .filter((arg) => arg.startsWith('--include='))
+    .map((arg) => arg.slice('--include='.length))
+    .filter((name) => !name.includes('*'))
+    .map((name) => ({ name, size: 100 }));
+
+// Output shape of a real macOS openrsync (protocol 29) run with "-rtv --out-format=%l %n".
+console.log('Transfer starting: ' + (files.length + 1) + ' files');
+if (args.includes('--dry-run')) {
+  console.log('4096 ./');
+  for (const file of files) {
+    console.log(file.size + ' ' + file.name);
+  }
+} else {
+  if (process.env.HERODOT_FAKE_RSYNC_SLEEP_MS) {
+    if (process.env.HERODOT_FAKE_RSYNC_IGNORE_TERM) {
+      process.on('SIGTERM', () => {});
+    }
+    if (process.env.HERODOT_FAKE_RSYNC_GRANDCHILD_PID_FILE) {
+      // like rsync's receiver and ssh: a child that keeps our stdout/stderr open after we die
+      const grandchild = require('child_process').spawn('sleep', ['30'], { stdio: ['ignore', 'inherit', 'inherit'] });
+      fs.writeFileSync(process.env.HERODOT_FAKE_RSYNC_GRANDCHILD_PID_FILE, String(grandchild.pid));
+      grandchild.unref();
+    }
+    fs.writeFileSync(process.env.HERODOT_FAKE_RSYNC_PID_FILE, String(process.pid));
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Number(process.env.HERODOT_FAKE_RSYNC_SLEEP_MS));
+  }
+  for (const file of files) {
+    fs.writeFileSync(path.join(destination, file.name), 'fake log line\n');
+    console.log(file.name);
+  }
+}
+console.log('');
+console.log('sent 58 bytes  received 87 bytes  1450000 bytes/sec');
+// The summary line is what the budget relies on. $HERODOT_FAKE_RSYNC_NO_TOTAL omits it,
+// $HERODOT_FAKE_RSYNC_TOTAL overrides the number.
+if (!process.env.HERODOT_FAKE_RSYNC_NO_TOTAL) {
+  const total = process.env.HERODOT_FAKE_RSYNC_TOTAL
+    ? Number(process.env.HERODOT_FAKE_RSYNC_TOTAL)
+    : files.reduce((sum, file) => sum + file.size, 0);
+  // rsync 3.x in a locale with "." as the thousands separator, unless LC_ALL=C
+  const dotted = process.env.HERODOT_FAKE_RSYNC_LOCALE_DOTS && process.env.LC_ALL !== 'C';
+  console.log('total size is ' + (dotted ? total.toLocaleString('de-DE') : total) + '  speedup is 356.28');
+}

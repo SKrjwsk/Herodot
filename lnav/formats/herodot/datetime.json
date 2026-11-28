@@ -1,0 +1,26 @@
+{
+  "$schema": "https://lnav.org/schemas/format-v1.schema.json",
+  "herodot_datetime": {
+    "title": "herodot datetime",
+    "description": "YYYY-MM-DD HH:MM:SS [context] body; lines without a timestamp continue the previous entry",
+    "regex": {
+      "std": {
+        "pattern": "^(?<timestamp>\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}) (?:\\[(?<context>[^\\]]*)\\] ?)?(?<body>.*)$"
+      }
+    },
+    "timestamp-format": ["%Y-%m-%d %H:%M:%S"],
+    "level-field": "body",
+    "level": {
+      "error": "(?i)\\b(fail|failed|failure|error|exception|fatal)\\b",
+      "warning": "(?i)\\b(warn|warning)\\b"
+    },
+    "value": {
+      "context": { "kind": "string", "identifier": true }
+    },
+    "sample": [
+      { "line": "2026-01-15 10:00:00 [20260115abcdefgh] [start] job=example limit=1" },
+      { "line": "2026-01-15 10:00:05 FAIL status=500 path=/api/example", "level": "error" },
+      { "line": "2026-01-15 10:00:09 Downloaded: example/file.json" }
+    ]
+  }
+}
